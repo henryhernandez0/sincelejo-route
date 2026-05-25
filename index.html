@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>P14 - Grafo de Sincelejo - Algoritmo Minimax</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ENCABEZADO -->
+<header>
+  <div>
+    <h1>🗺️ Grafo de Sincelejo — Sistema de Rutas Urbanas</h1>
+    <p>12 Nodos · 19 Aristas · Datos reales del sistema de rutas · Sincelejo, Sucre</p>
+  </div>
+  <div class="etiquetas">
+    <span class="tag tag-azul">P14</span>
+    <span class="tag tag-verde">MINIMAX</span>
+    <span class="tag tag-morado">TEORÍA DE JUEGOS</span>
+  </div>
+</header>
+
+<!-- NAVEGACIÓN POR PESTAÑAS -->
+<nav class="tabs">
+  <button class="tab-btn activo" onclick="cambiarTab('grafo', this)">🗺️ Grafo &amp; Minimax</button>
+  <button class="tab-btn" onclick="cambiarTab('avl', this)">🌳 Árbol AVL</button>
+  <button class="tab-btn" onclick="cambiarTab('setp', this)">📊 Análisis SETP</button>
+  <button class="tab-btn" onclick="cambiarTab('cli', this)">💻 CLI &amp; Reportes</button>
+  <button class="tab-btn" onclick="cambiarTab('complejidad', this)">📈 Complejidad</button>
+</nav>
+
+<!-- ═══ TAB 1: GRAFO & MINIMAX ═══ -->
+<div id="tab-grafo" class="tab-panel tab-grafo-grid activo">
+
+  <!-- PANEL IZQUIERDO -->
+  <div class="panel-izq">
+    <div>
+      <h3>⚙ Configuración del Juego</h3>
+      <label>Nodo Origen — Uber (jugador MAX)</label>
+      <select id="sel-origen"></select>
+      <label>Nodo Destino</label>
+      <select id="sel-destino"></select>
+      <div class="fila-depth">
+        <label style="margin:0">Profundidad del árbol</label>
+        <span class="num-depth" id="lbl-depth">5</span>
+      </div>
+      <input type="range" id="rng-depth" min="2" max="8" value="5"/>
+      <button class="btn btn-ejecutar" onclick="ejecutarMinimax()">▶ EJECUTAR MINIMAX</button>
+      <button class="btn btn-reset" onclick="resetear()">↺ Resetear mapa</button>
+    </div>
+    <div>
+      <h3>🏷 Leyenda</h3>
+      <div class="leyenda">
+        <div class="ley-item"><div class="ley-circulo" style="background:#4c9be8"></div>Universidad</div>
+        <div class="ley-item"><div class="ley-circulo" style="background:#e84c6f"></div>IPS / Salud</div>
+        <div class="ley-item"><div class="ley-circulo" style="background:#f0a500"></div>Movilidad</div>
+        <div class="ley-item"><div class="ley-circulo" style="background:#3ecf8e"></div>Comercio / Ref.</div>
+        <div class="ley-item"><div class="ley-circulo" style="background:#b06be8"></div>Referencia</div>
+        <div class="ley-item"><div class="ley-linea" style="background:rgba(79,195,247,.6)"></div>Arista (minutos)</div>
+        <div class="ley-item"><div class="ley-linea" style="background:#ffd54f"></div>Corredor óptimo</div>
+      </div>
+    </div>
+    <div>
+      <h3>📍 Nodos del Grafo</h3>
+      <div class="lista-nodos" id="lista-nodos"></div>
+    </div>
+  </div>
+
+  <!-- MAPA -->
+  <div id="mapa"></div>
+
+  <!-- PANEL DERECHO -->
+  <div class="panel-der">
+    <div id="estado-vacio">
+      <div class="icono">🎮</div>
+      <p>Selecciona el <strong>origen</strong> y el <strong>destino</strong>, configura la profundidad y pulsa<br><br>
+         <strong>▶ Ejecutar Minimax</strong><br><br>
+         para encontrar el corredor óptimo usando<br>teoría de juegos.</p>
+    </div>
+
+    <div id="bloques-resultado">
+      <div class="panel-der-seccion">
+        <h3>Resultado Minimax</h3>
+        <div class="valor-minimax" id="r-valor">—</div>
+        <div class="nota" id="r-nota">utilidad Uber = −(tiempo total en minutos)</div>
+      </div>
+
+      <div class="panel-der-seccion">
+        <h3>Corredor Óptimo — Uber (MAX)</h3>
+        <div class="tarjeta-ruta max-card">
+          <div class="jugador-label">▲ MAX · UBER / PASAJERO</div>
+          <div class="cadena" id="r-cadena"></div>
+          <div class="nota" style="margin-top:8px">
+            ⏱ <span id="r-tiempo">—</span> min ·
+            🔗 <span id="r-tramos">—</span> tramos ·
+            🚦 <span id="r-cap">—</span> veh/h cap. media
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-der-seccion">
+        <h3>Desglose de Tramos</h3>
+        <table class="tabla-tramos" id="r-tabla"></table>
+      </div>
+
+      <div class="panel-der-seccion">
+        <h3>Teoría de Juegos</h3>
+        <div class="texto-teoria">
+          <span class="max-hl">Uber (MAX)</span> elige el corredor que <em>minimiza el tiempo de viaje</em> → maximiza la utilidad = −tiempo.<br><br>
+          <span class="min-hl">Conductor (MIN)</span> prefiere rutas más largas para obtener mayor tarifa → minimiza la utilidad de Uber.<br><br>
+          El algoritmo <strong>Minimax</strong> recorre el árbol de decisiones asumiendo que ambos jugadores actúan racionalmente.
+        </div>
+      </div>
+
+      <div class="panel-der-seccion">
+        <h3>🌳 Árbol de Decisión <small style="font-size:9px;color:#4a7ab5">(clic nodo para expandir)</small></h3>
+        <div id="r-arbol"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB 2: ÁRBOL AVL ═══ -->
+<div id="tab-avl" class="tab-panel">
+  <div class="tab-content-full">
+    <h2 class="tab-titulo">🌳 Árbol AVL — Aristas del Grafo indexadas por peso</h2>
+    <p class="subtitulo">El árbol AVL organiza las 19 aristas ordenadas por tiempo de recorrido (minutos). Garantiza búsqueda e inserción en O(log n) mediante rotaciones automáticas.</p>
+
+    <div class="dos-col">
+      <!-- Columna izquierda -->
+      <div class="col-panel">
+        <div class="avl-controles panel-der-seccion">
+          <h3>🔍 Buscar por peso (minutos)</h3>
+          <div style="display:flex;gap:8px;margin-bottom:8px">
+            <input type="number" id="avl-buscar-input" min="1" max="20" placeholder="ej: 8" class="input-campo"/>
+            <button class="btn btn-ejecutar" style="width:auto;padding:7px 18px" onclick="avlBuscar()">Buscar</button>
+            <button class="btn btn-reset" style="width:auto;padding:7px 14px" onclick="avlReconstruir()">↺ Reconstruir</button>
+          </div>
+          <div id="avl-buscar-res" class="avl-resultado-busqueda"></div>
+        </div>
+
+        <div class="panel-der-seccion">
+          <h3>📐 Propiedades del Árbol</h3>
+          <div id="avl-propiedades" class="avl-props"></div>
+        </div>
+
+        <div class="panel-der-seccion">
+          <h3>📋 Log de Inserciones y Rotaciones</h3>
+          <div id="avl-log" class="avl-log"></div>
+        </div>
+
+        <div class="panel-der-seccion">
+          <h3>📊 Recorrido Inorden — Aristas ordenadas por peso</h3>
+          <table class="tabla-tramos" id="avl-tabla-inorden">
+            <tr>
+              <td style="color:#4a7ab5;font-weight:bold">De</td>
+              <td style="color:#4a7ab5;font-weight:bold">A</td>
+              <td class="col-peso" style="color:#4a7ab5;font-weight:bold">Peso(min)</td>
+              <td class="col-peso" style="color:#4a7ab5;font-weight:bold">Cap(veh/h)</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- Columna derecha: Visualización -->
+      <div class="col-panel">
+        <div class="panel-der-seccion">
+          <h3>🖼 Visualización del Árbol AVL <small style="color:#4a7ab5;font-size:9px">[clave · h=altura · b=balance]</small></h3>
+          <div id="avl-viz" class="avl-viz"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB 3: ANÁLISIS SETP ═══ -->
+<div id="tab-setp" class="tab-panel">
+  <div class="tab-content-full">
+    <h2 class="tab-titulo">📊 Análisis de Impacto SETP</h2>
+    <p class="subtitulo">SETP (Sistema de Evaluación de Trayectorias Prioritarias) aplica un descuento proporcional a la capacidad en el costo efectivo de cada arista, priorizando corredores de alto flujo. Se comparan las rutas Minimax <strong>sin</strong> y <strong>con</strong> descuento SETP.</p>
+
+    <div class="setp-config panel-der-seccion">
+      <h3>⚙ Parámetros SETP</h3>
+      <div class="setp-config-fila">
+        <div>
+          <label>Nodo Origen</label>
+          <select id="setp-origen"></select>
+        </div>
+        <div>
+          <label>Nodo Destino</label>
+          <select id="setp-destino"></select>
+        </div>
+        <div>
+          <label>Factor descuento α: <span id="setp-alpha-val">25%</span></label>
+          <input type="range" id="setp-alpha" min="0" max="50" value="25" style="margin-top:6px"/>
+        </div>
+        <div style="display:flex;align-items:flex-end">
+          <button class="btn btn-ejecutar" onclick="ejecutarSETP()">📊 ANALIZAR SETP</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="setp-comparacion">
+      <div class="setp-card sin-setp">
+        <div class="setp-card-titulo">❌ Sin SETP — Peso puro</div>
+        <div id="setp-sin-valor" class="setp-valor">— min</div>
+        <div id="setp-sin-ruta" class="setp-ruta">Ejecuta el análisis</div>
+        <div id="setp-sin-meta" class="setp-meta">— tramos · — veh/h</div>
+      </div>
+      <div class="setp-flecha">⟶</div>
+      <div class="setp-card con-setp">
+        <div class="setp-card-titulo">✅ Con SETP — Descuento por capacidad</div>
+        <div id="setp-con-valor" class="setp-valor">— min</div>
+        <div id="setp-con-ruta" class="setp-ruta">Ejecuta el análisis</div>
+        <div id="setp-con-meta" class="setp-meta">— tramos · — veh/h</div>
+      </div>
+    </div>
+
+    <div class="dos-col" style="margin-top:20px">
+      <div class="panel-der-seccion">
+        <h3>📈 Métricas de Mejora</h3>
+        <table class="tabla-tramos" id="setp-metricas">
+          <tr><td style="color:#4a7ab5">Ejecuta el análisis para ver las métricas</td></tr>
+        </table>
+      </div>
+      <div class="panel-der-seccion">
+        <h3>💡 Recomendaciones</h3>
+        <div id="setp-recomendaciones" class="texto-teoria" style="color:#4a7ab5">
+          Ejecuta el análisis SETP para obtener recomendaciones basadas en los datos del grafo de Sincelejo.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB 4: CLI & REPORTES ═══ -->
+<div id="tab-cli" class="tab-panel">
+  <div class="tab-content-full">
+    <div class="dos-col">
+      <!-- Terminal -->
+      <div class="col-panel">
+        <h2 class="tab-titulo">💻 Interfaz CLI — Módulo P14</h2>
+        <p class="subtitulo">Línea de comandos que expone todas las funciones del módulo sin violar el encapsulamiento. Usa ↑↓ para historial.</p>
+        <div class="cli-terminal" id="cli-salida"></div>
+        <div class="cli-entrada">
+          <span class="cli-prompt">P14&gt;</span>
+          <input type="text" id="cli-input" class="cli-input-campo"
+                 placeholder="Escribe un comando... (ayuda para ver lista)"
+                 onkeydown="cliKeyDown(event)"/>
+          <button class="btn btn-ejecutar" style="width:auto;padding:7px 14px" onclick="cliEjecutar()">↵</button>
+        </div>
+        <div class="cli-ayuda-rapida">
+          Comandos: <code>ayuda</code> · <code>grafo nodos</code> · <code>grafo aristas</code> · <code>minimax N00 N06 5</code> · <code>avl inorden</code> · <code>avl buscar 8</code> · <code>setp N00 N06 25</code> · <code>reporte</code> · <code>complejidad</code> · <code>limpiar</code>
+        </div>
+      </div>
+
+      <!-- Reportes -->
+      <div class="col-panel">
+        <h2 class="tab-titulo">📄 Generación de Reporte</h2>
+        <p class="subtitulo">Reporte completo con nodos, aristas, resultado Minimax, árbol AVL y análisis SETP. Ejecuta primero los algoritmos en sus pestañas para incluir sus resultados.</p>
+        <div class="reporte-botones">
+          <button class="btn btn-ejecutar" onclick="generarReporte()">📄 Generar Reporte Completo</button>
+          <button class="btn btn-reset" style="margin-top:8px" onclick="descargarReporte()">⬇ Descargar (.txt)</button>
+        </div>
+        <div id="reporte-preview" class="reporte-preview">
+          <span style="color:#4a7ab5;font-size:11px">El reporte aparecerá aquí después de generarlo.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB 5: COMPLEJIDAD ═══ -->
+<div id="tab-complejidad" class="tab-panel">
+  <div class="tab-content-full">
+    <h2 class="tab-titulo">📈 Análisis de Complejidad — Módulo P14</h2>
+    <p class="subtitulo">Análisis teórico Big-O y medición empírica de todos los algoritmos implementados. Las mediciones empíricas se obtienen ejecutando cada algoritmo 100 veces con los datos reales del grafo de Sincelejo.</p>
+
+    <div class="panel-der-seccion">
+      <h3>📐 Complejidad Teórica</h3>
+      <table class="tabla-comp" id="tabla-comp-teorica"></table>
+    </div>
+
+    <div class="dos-col" style="margin-top:20px">
+      <div class="panel-der-seccion">
+        <h3>⏱ Medición Empírica (100 iteraciones)</h3>
+        <button class="btn btn-ejecutar" style="margin-bottom:14px" onclick="medirEmpiricamente()">▶ Ejecutar mediciones</button>
+        <div id="comp-empirica"></div>
+      </div>
+      <div class="panel-der-seccion">
+        <h3>📝 Interpretación Técnica</h3>
+        <div class="texto-teoria" id="comp-interpretacion">
+          Presiona "Ejecutar mediciones" para comparar la complejidad teórica con los tiempos reales de ejecución.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span>Grafo de Sincelejo · 12 Nodos · 19 Aristas</span>
+  <span>P14 · Minimax · AVL · SETP · CLI</span>
+  <span>Sincelejo, Sucre — Teoría de Juegos</span>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
